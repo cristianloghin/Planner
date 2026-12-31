@@ -26,9 +26,16 @@ function throwIfRefused(result: { error?: string }): void {
   if (result.error) throw new Error(result.error)
 }
 
+/**
+ * Every form here says itself what was refused, so the app's "a change could
+ * not be saved" banner stays out of it: a mistyped password loses nothing.
+ */
+const meta = { showsOwnError: true }
+
 /** Sign in. A refused sign-in arrives as `error`, not as a result. */
 export function useSignIn() {
   return useMutation<void, Error, { email: string; password: string }>({
+    meta,
     mutationFn: async ({ email, password }) => {
       throwIfRefused(await signIn(email, password))
     },
@@ -44,6 +51,7 @@ export function useSignIn() {
  */
 export function useSignUp() {
   return useMutation<{ needsConfirmation: boolean }, Error, { email: string; password: string }>({
+    meta,
     mutationFn: async ({ email, password }) => {
       const result = await signUp(email, password)
       throwIfRefused(result)
@@ -65,6 +73,7 @@ export function useSignOut() {
 /** Email someone a link for choosing a new password. */
 export function useSendPasswordLink() {
   return useMutation<void, Error, { email: string }>({
+    meta,
     mutationFn: async ({ email }) => {
       throwIfRefused(await sendPasswordLink(email))
     },
@@ -74,6 +83,7 @@ export function useSendPasswordLink() {
 /** Set a new password for whoever is signed in. */
 export function useUpdatePassword() {
   return useMutation<void, Error, { password: string }>({
+    meta,
     mutationFn: async ({ password }) => {
       throwIfRefused(await updatePassword(password))
     },

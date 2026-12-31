@@ -42,7 +42,10 @@ export function dismissWriteError(): void {
 
 export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
-    onError: (error) => {
+    onError: (error, _variables, _onMutateResult, mutation) => {
+      // Not a change to the calendar, and already explained where it happened
+      // (domains/auth/mutations.ts).
+      if (mutation.meta?.showsOwnError) return
       console.error('A change was rejected by the server:', error)
       writeError = 'A change could not be saved.'
       notifyWriteError()
