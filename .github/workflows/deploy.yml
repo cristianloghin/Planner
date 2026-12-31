@@ -40,10 +40,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v2
         with:
+          # Pinned: unpinned means the newest release, and a new major version
+          # can change what these commands do to the production database (3.0
+          # made `db push` target a local one unless told otherwise).
+          version: 2.122.1
           # Pass the token so version resolution isn't rate-limited.
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
-      - run: supabase db push
+      # --linked says it outright: the hosted project, whatever the CLI's default.
+      - run: supabase db push --linked
       # Deploy edge functions alongside the schema they depend on. Like
       # `db push`, redeploying an unchanged function is a cheap no-op.
       - run: supabase functions deploy send-reminders --project-ref "$SUPABASE_PROJECT_ID"

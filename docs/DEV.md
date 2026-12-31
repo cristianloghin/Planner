@@ -423,7 +423,8 @@ identical to the safe ones.
 | `supabase start` / `stop` / `status` | local only |
 | `supabase db reset` | **local** — wipes and re-seeds it |
 | `supabase db reset --linked` | **PRODUCTION — wipes it.** Never |
-| `supabase db push` | **the linked project**, unless `--local` |
+| `supabase db push` | depends on the CLI: 2.x **the linked project**, 3.x a local one. Say which: `--local` or `--linked` |
+| `supabase db push --linked` | **PRODUCTION** — what `deploy.yml` runs |
 | `supabase db push --include-seed` | **PRODUCTION, including seed.sql.** Never |
 
 `grep VITE_SUPABASE_URL .env.local` is the whole check for which backend the app
@@ -431,14 +432,14 @@ is pointed at. There is no staging project and the app has no undo.
 
 > Migrations `0022` through `0025` were confirmed applied to production with
 > `supabase migration list --linked` on 2026-09-19. `0026` went out with the
-> deploy that carried it — `deploy.yml` runs `supabase db push` before every
+> deploy that carried it — `deploy.yml` runs `supabase db push --linked` before every
 > build — and has not been checked by hand since; run the list command before
 > assuming. `0022` was the irreversible strip-down; the note below on how it
 > was tested stays for the record.
 >
 > A migration that adds a function the app calls by name (`0024`, `0026`) has
 > to exist before a build that calls it is served. `deploy.yml` runs
-> `supabase db push` before the build for exactly this reason, so a merge to
+> `supabase db push --linked` before the build for exactly this reason, so a merge to
 > `main` handles it; a manual deploy must keep that order.
 >
 > One statement in it needs care: the copy from `event_person` into
