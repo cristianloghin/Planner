@@ -11,6 +11,7 @@ import { subscribeToChanges } from './client/realtime'
 import { AlertHost } from './components/AlertHost'
 import { Login } from './components/Login'
 import { SyncBanners } from './components/SyncBanners'
+import { UnsavedDialog } from './components/UnsavedDialog'
 import { queryKeysForTable } from './domains'
 import { useAccountId } from './domains/account/queries'
 import { usePreferencesWrite } from './domains/people/mutations'
@@ -124,7 +125,11 @@ export function Root() {
     // basePath comes from Vite's `base` so the two cannot drift.
     <RouterProvider
       routes={routes}
-      config={{ basePath: import.meta.env.BASE_URL, defaultLoading: <PageLoader /> }}
+      config={{
+        basePath: import.meta.env.BASE_URL,
+        defaultLoading: <PageLoader />,
+        confirmLeave: UnsavedDialog,
+      }}
     >
       <AccountProvider accountId={account.data} userId={user.id} email={user.email}>
         <AppShell />

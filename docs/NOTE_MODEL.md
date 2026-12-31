@@ -484,7 +484,8 @@ event's note under its owner.
 The note page is a form, in the shape of the event and template editors: the
 note is read once when the page opens, edits accumulate as patches on the
 device, and the Save button writes the whole note and closes the page. Leaving
-without saving discards the edits, as it does in every other editor in the app.
+with unsaved edits asks whether to save or discard them, as it does in every
+other editor in the app.
 
 This is chosen over saving a beat after each keystroke, which an earlier draft
 specified. Autosave needs a debounce, a flush when the page is left or hidden,
@@ -496,9 +497,9 @@ user saw is what is saved.
 
 **Accepted consequences.** A change made on another device while a note is
 open for editing is not shown, and is overwritten on Save (Decision 12). A
-phone that drops the page loses unsaved edits, as it would in the event
-editor. Both are the price of a write path with no timing in it; revisit if
-either is ever felt.
+phone that drops the page in the background loses unsaved edits, as it would in
+the event editor: nothing can ask at that point. Both are the price of a write
+path with no timing in it; revisit if either is ever felt.
 
 ---
 

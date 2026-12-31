@@ -1,5 +1,12 @@
 import { NoteProvider } from '@mikrostack/notes'
-import { notFound, useLocation, useNavigation, useParams, useQueryState } from '@mikrostack/router'
+import {
+  notFound,
+  useDirty,
+  useLocation,
+  useNavigation,
+  useParams,
+  useQueryState,
+} from '@mikrostack/router'
 import { useMemo, useState } from 'react'
 import { useAccount } from '../account'
 import shared from '../assets/styles/shared.module.css'
@@ -14,6 +21,7 @@ import {
   draftForNew,
   draftValid,
   dtLocal,
+  eventDraftChanged,
   eventFromDraft,
   splitEventFromDraft,
   templateFromDraft,
@@ -201,7 +209,10 @@ function EditorSession({
   const events = useEventsWrite()
   const occurrences = useOccurrencesWrite()
   const notes = useNotesWrite()
-  const [draft, setDraft] = useState(initial)
+  // The draft as opened, held: `initial` follows the data, and a partner's
+  // change arriving mid-edit is not an edit made here.
+  const [opened] = useState(initial)
+  const [draft, setDraft] = useState(opened)
 
   const isEdit = !!base
   const isOccurrence = scope === 'occurrence' && !!base && !!occurrenceDate
@@ -274,14 +285,23 @@ function EditorSession({
     saveNoteFor(id, seriesNote)
   }
 
-  function submit() {
-    if (!draftValid(draft)) return
+  function save() {
     if (isOccurrence) saveThisOccurrence()
     else if (isFollowing) saveFollowing()
-    else {
-      saveSeries(eventFromDraft(draft), !isEdit)
-      onClose()
-    }
+    else saveSeries(eventFromDraft(draft), !isEdit)
+    return true
+  }
+
+  // Leaving with changes asks first, and offers to save what can be saved.
+  const valid = draftValid(draft)
+  const changed = eventDraftChanged(draft, opened) || note.writeFor(!!seriesNote) !== null
+  const markSaved = useDirty(changed, valid ? { save } : {})
+
+  function submit() {
+    if (!valid) return
+    save()
+    markSaved()
+    onClose()
   }
 
   /**
@@ -309,7 +329,6 @@ function EditorSession({
       },
     })
     saveNoteFor(event.id, seriesNote && { ...seriesNote, id: noteId }, noteId)
-    onClose()
   }
 
   /** One occurrence: its day, times and people, as a one-off override of that slot. */
@@ -328,7 +347,6 @@ function EditorSession({
       accountId,
       change: { ...rosterChange(draft.attendees, base!.attendees), series, date },
     })
-    onClose()
   }
 
   /**

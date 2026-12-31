@@ -5,6 +5,7 @@ import {
   draftForEvent,
   draftForNew,
   draftValid,
+  eventDraftChanged,
   eventFromDraft,
   moveStart,
   splitEventFromDraft,
@@ -35,6 +36,26 @@ describe('draftForNew', () => {
     expect([d.startDT, d.endDT]).toEqual(['2026-04-07T09:00', '2026-04-07T10:00'])
     const at = draftForNew({ date: '2026-04-07', attendees: ['p1'], startMin: 23 * 60 + 30 })
     expect(at.endDT).toBe('2026-04-08T00:00')
+  })
+})
+
+describe('eventDraftChanged', () => {
+  const opened = draftForEvent(event)
+
+  it('is about what a save would write', () => {
+    expect(eventDraftChanged(opened, opened)).toBe(false)
+    expect(eventDraftChanged({ ...opened, title: 'Diving' }, opened)).toBe(true)
+    expect(eventDraftChanged({ ...opened, attendees: ['p1', 'p2'] }, opened)).toBe(true)
+    expect(eventDraftChanged({ ...opened, reminders: [] }, opened)).toBe(true)
+    expect(eventDraftChanged({ ...opened, colorKey: undefined }, opened)).toBe(true)
+    expect(eventDraftChanged({ ...opened, repeat: 'none' }, opened)).toBe(true)
+  })
+
+  it('ignores a field the event does not use, and a change put back', () => {
+    // Whole days belong to an all-day event; this one is timed.
+    expect(eventDraftChanged({ ...opened, days: 5 }, opened)).toBe(false)
+    const typed = { ...opened, title: 'Swimming ' }
+    expect(eventDraftChanged(typed, opened)).toBe(false)
   })
 })
 

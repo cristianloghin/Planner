@@ -212,10 +212,18 @@ because stage 2's per-day patches may still address it (Decision 6). Each
 editor passes the mode for what it edits.
 
 **A note is saved on Save, whole.** Edits accumulate as patches on the device;
-Save writes the complete document and closes the page, and leaving discards
-them, like every other editor here (Decision 15). The last save wins. A new
+Save writes the complete document and closes the page, and leaving with
+unsaved edits asks first, like every other editor here (Decision 15). The last
+save wins. A new
 note's id is minted by the app before the first write, so the write replays
 cleanly and an editor opened offline can keep naming it.
+
+**Leaving an editor with changes asks first.** Each editor tells the router
+whether it holds changes and how to save them (`useDirty`), and the router
+shows `components/UnsavedDialog` whichever way the user leaves: the back arrow,
+the browser's back button, a gesture. Reloading or closing the page gets the
+browser's own warning instead. An editor's own Save calls `markSaved()` before
+it closes, so saving never asks.
 
 **A series' note follows the series.** `split_series` (0026) copies the note
 onto the new half under an id the app minted and passed in, so the edits made
@@ -307,7 +315,7 @@ them.
 
 ## 6. Tests
 
-`npm test` — 237 tests, no backend needed. It covers the pure logic that is
+`npm test` — 242 tests, no backend needed. It covers the pure logic that is
 easiest to get quietly wrong:
 
 - recurrence expansion (`services/recurrence/`)

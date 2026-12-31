@@ -1,5 +1,5 @@
 import { NoteProvider } from '@mikrostack/notes'
-import { notFound, useLocation, useNavigation, useParams } from '@mikrostack/router'
+import { notFound, useDirty, useLocation, useNavigation, useParams } from '@mikrostack/router'
 import { useMemo, useState } from 'react'
 import { useAccount } from '../account'
 import { PageLoader } from '../assets/ui/Spinner'
@@ -84,7 +84,10 @@ function TemplateSession({
   const { accountId, userId } = useAccount()
   const events = useEventsWrite()
   const notes = useNotesWrite()
-  const [draft, setDraft] = useState(initial)
+  // The draft as opened, held: `initial` follows the data, and a partner's
+  // change arriving mid-edit is not an edit made here.
+  const [opened] = useState(initial)
+  const [draft, setDraft] = useState(opened)
 
   // The template's note, if it has one, edited under its fields. Ticks are
   // not offered: a template's note is content, never state (NOTE_MODEL
@@ -96,12 +99,11 @@ function TemplateSession({
   // "add" (with the caret in it) and on a tap on the note; Back closes it.
   const [noteOpen, setNoteOpen] = useState(false)
 
-  function submit() {
-    if (!templateDraftValid(draft) || !changed) return
+  function save() {
     // A new template's id is minted here, so editing it again before the
     // first write lands still names a real row — and so its note can name it.
     const templateId = id ?? uid()
-    if (templateDraftChanged(draft, initial) || !id) {
+    if (templateDraftChanged(draft, opened) || !id) {
       events.mutate({
         accountId,
         userId,
@@ -133,13 +135,23 @@ function TemplateSession({
         },
       })
     }
-    onClose()
+    return true
   }
 
   // Something to save: the template differs from what was opened, or its
   // note does — added, removed, or edited.
   const noteWrite = note.writeFor(!!existingNote)
-  const changed = templateDraftChanged(draft, initial) || noteWrite !== null
+  const changed = templateDraftChanged(draft, opened) || noteWrite !== null
+  const valid = templateDraftValid(draft)
+  // Leaving with changes asks first, and offers to save what can be saved.
+  const markSaved = useDirty(changed, valid ? { save } : {})
+
+  function submit() {
+    if (!valid || !changed) return
+    save()
+    markSaved()
+    onClose()
+  }
 
   return (
     <NoteProvider store={note.store}>
@@ -149,7 +161,7 @@ function TemplateSession({
         submitLabel="Save"
         // Nothing to save until the form names a template and something
         // differs from what was opened.
-        submitDisabled={!templateDraftValid(draft) || !changed}
+        submitDisabled={!valid || !changed}
       >
         <EditorPageView.Title>{id ? 'Edit template' : 'New template'}</EditorPageView.Title>
         <EditorPageView.Body>
