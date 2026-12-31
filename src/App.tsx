@@ -7,9 +7,11 @@ import { AccountProvider, useAccount } from './account'
 import { PageLoader } from './assets/ui/Spinner'
 import { cx } from './assets/utils/cx'
 import { isSameMonth, mondayOf, toISODate } from './assets/utils/dates'
+import { openedFromPasswordLink } from './client/auth'
 import { subscribeToChanges } from './client/realtime'
 import { AlertHost } from './components/AlertHost'
 import { Login } from './components/Login'
+import { NewPassword } from './components/NewPassword'
 import { SyncBanners } from './components/SyncBanners'
 import { UnsavedDialog } from './components/UnsavedDialog'
 import { queryKeysForTable } from './domains'
@@ -97,6 +99,15 @@ export function Root() {
   const { user, loading } = useSession()
   const account = useAccountId(user?.id ?? null)
 
+  // Opened from a "choose a new password" email. A link that signed nobody in
+  // is as good as expired, and signing in some other way settles the matter.
+  const [passwordLink, setPasswordLink] = useState(openedFromPasswordLink)
+  useEffect(() => {
+    if (loading) return
+    if (!user) setPasswordLink((link) => link && 'expired')
+    else setPasswordLink((link) => (link === 'expired' ? null : link))
+  }, [loading, user])
+
   // Signed out — on purpose or because the session could not be read: drop the
   // previous user's cached data (the persister mirrors the clear into storage)
   // so nothing readable lingers for the next sign-in. Clearing spans every
@@ -104,6 +115,14 @@ export function Root() {
   useEffect(() => {
     if (!loading && !user) queryClient.clear()
   }, [loading, user])
+
+  if (user && passwordLink === 'valid') {
+    return (
+      <Frame>
+        <NewPassword email={user.email} onDone={() => setPasswordLink(null)} />
+      </Frame>
+    )
+  }
 
   // Spinner while the session resolves, or while the account is found or
   // created (every query is keyed by it, so wait before mounting the app).
@@ -118,7 +137,10 @@ export function Root() {
   if (!user) {
     return (
       <Frame>
-        <Login />
+        <Login
+          key={passwordLink === null ? 'login' : 'expired'}
+          linkExpired={passwordLink !== null}
+        />
       </Frame>
     )
   }

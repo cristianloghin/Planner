@@ -225,6 +225,19 @@ the browser's back button, a gesture. Reloading or closing the page gets the
 browser's own warning instead. An editor's own Save calls `markSaved()` before
 it closes, so saving never asks.
 
+**A forgotten password is replaced through an emailed link.** The link signs
+the person in wherever it opens and `components/NewPassword` asks for the new
+password before the app does anything else. The auth client must stay on its
+default (implicit) flow for this: the PKCE flow needs the browser that asked,
+and on an iPhone a link never opens in the app on the Home Screen. Two settings
+of the hosted project, neither of them in this repo, decide whether it works:
+
+- *Authentication → URL Configuration → Redirect URLs* must list the app's
+  address, `/Planner/` included. Otherwise the link leads to the Site URL.
+- Supabase's built-in mailer only writes to members of the organisation that
+  owns the project, and only a few times an hour. Everyone else is refused
+  with "Email address not authorized" until a custom SMTP server is set up.
+
 **A series' note follows the series.** `split_series` (0026) copies the note
 onto the new half under an id the app minted and passed in, so the edits made
 in the same form are written to the copy afterwards, second in the ordered
@@ -315,7 +328,7 @@ them.
 
 ## 6. Tests
 
-`npm test` — 242 tests, no backend needed. It covers the pure logic that is
+`npm test` — 244 tests, no backend needed. It covers the pure logic that is
 easiest to get quietly wrong:
 
 - recurrence expansion (`services/recurrence/`)

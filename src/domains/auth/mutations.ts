@@ -15,7 +15,7 @@
  * domains/account.
  */
 import { useMutation } from '@tanstack/react-query'
-import { signIn, signOut, signUp, updatePassword } from '../../client/auth'
+import { sendPasswordLink, signIn, signOut, signUp, updatePassword } from '../../client/auth'
 
 /**
  * The client reports a refused sign-in as a message rather than a failure,
@@ -60,6 +60,15 @@ export function useSignUp() {
  */
 export function useSignOut() {
   return useMutation<void, Error, void>({ mutationFn: () => signOut() })
+}
+
+/** Email someone a link for choosing a new password. */
+export function useSendPasswordLink() {
+  return useMutation<void, Error, { email: string }>({
+    mutationFn: async ({ email }) => {
+      throwIfRefused(await sendPasswordLink(email))
+    },
+  })
 }
 
 /** Set a new password for whoever is signed in. */

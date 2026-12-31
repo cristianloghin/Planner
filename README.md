@@ -130,7 +130,7 @@ npm run lint
 npm run gen:types   # regenerate client/database.types.ts from the LOCAL database
 ```
 
-`npm test` is 242 tests and needs no backend. What it does **not** cover is any
+`npm test` is 244 tests and needs no backend. What it does **not** cover is any
 round trip to the database — that still needs a click-test against the local
 stack. See [`docs/DEV.md` §6](docs/DEV.md#6-tests).
 

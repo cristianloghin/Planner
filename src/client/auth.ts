@@ -6,6 +6,7 @@
  * the app's business — see ./account for the account lookup.
  */
 import type { Session } from '@supabase/supabase-js'
+import { type PasswordLink, readPasswordLink } from './passwordLink'
 import { supabase } from './supabase'
 
 // Named here so nothing above this folder has to import the Supabase package
@@ -79,4 +80,35 @@ export async function signOut(): Promise<void> {
 export async function updatePassword(password: string): Promise<{ error?: string }> {
   const { error } = await supabase.auth.updateUser({ password })
   return error ? { error: error.message } : {}
+}
+
+/**
+ * Email a link for choosing a new password.
+ *
+ * Opening it signs the person in, in whichever browser it opens in: the link
+ * carries the session itself, so it need not be the browser that asked. That
+ * matters on an iPhone, where a link never opens in the app on the Home Screen.
+ *
+ * Succeeds for an address nobody signed up with, so that it cannot be used to
+ * find out who has an account.
+ */
+export async function sendPasswordLink(email: string): Promise<{ error?: string }> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    // Has to be on the project's list of redirect URLs (docs/DEV.md §3).
+    redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href,
+  })
+  return error ? { error: error.message } : {}
+}
+
+// Read as this module loads: the auth client takes the token out of the address
+// soon after. It leaves a refusal there, so that is taken out here.
+const passwordLink = readPasswordLink(window.location.hash)
+if (passwordLink === 'expired') {
+  const { pathname, search } = window.location
+  window.history.replaceState(window.history.state, '', pathname + search)
+}
+
+/** Whether the app was opened from a password link, and whether the link was any good. */
+export function openedFromPasswordLink(): PasswordLink | null {
+  return passwordLink
 }
