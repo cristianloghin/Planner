@@ -6,9 +6,25 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  /* Reserve the iPhone status bar area (time/battery) under black-translucent;
-     fall back to a small inset where none is reported. */
+  /* Reserve the iPhone status bar area (time/battery) where the page runs under
+     it; fall back to a small inset where none is reported. */
   padding-top: max(env(safe-area-inset-top), 16px);
+}
+
+/* Looks like nothing, and keeps the header sharp. Since iOS 26 an installed web
+   app gets a system blur over the top of the page, unless the top edge is a
+   fixed, opaque box, about as wide as the screen and more than 10px tall: then
+   iOS paints the status bar in that box's colour instead. `.app` cannot be that
+   box, as it stops at 1100px. It lies in the padding above, and over the
+   reminder banners' own padding, so it never covers anything. */
+.topEdge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: max(env(safe-area-inset-top), 12px);
+  z-index: 41;
+  background: var(--bg);
 }
 
 .appMain {
