@@ -7,7 +7,10 @@
     <!-- iOS standalone PWA support (Safari ignores the web manifest's display/icons) -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Not black-translucent: since iOS 26 that puts a system blur over the top of
+         the page. iOS reads this when the app is added to the Home Screen, so a
+         change only reaches an installed app by removing and re-adding it. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Planner" />
     <title>Planner</title>
   </head>
