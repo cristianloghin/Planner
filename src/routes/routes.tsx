@@ -34,12 +34,10 @@ const today = () => toISODate(new Date())
  * outlet, the template and note editors because they are full-page.
  *
  * `/` exists because the PWA's `start_url` is the bare base, so every cold
- * launch lands there. Guards run on the initial match (router >= 0.9), which
- * is why a redirect verdict is enough and no component has to navigate from
- * an effect.
+ * launch lands there. It shows nothing of its own: it leads to today.
  */
 export const routes = defineRoutes({
-  '/': { component: () => null, guard: () => `/day/${today()}` },
+  '/': { redirect: () => ({ to: '/day/:date', params: { date: today() } }) },
   '/day/:date': {
     component: DayRoute,
     guard: ({ date }) => isISODate(date) || `/day/${today()}`,
