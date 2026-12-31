@@ -1,7 +1,7 @@
 import { Link, AppProvider as RouterProvider, RouterView, useRoute } from '@mikrostack/router'
 import { onlineManager, useMutationState } from '@tanstack/react-query'
 import { Settings as SettingsIcon, SquarePen } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import s from './App.module.css'
 import { AccountProvider, useAccount } from './account'
 import { PageLoader } from './assets/ui/Spinner'
@@ -11,6 +11,7 @@ import { subscribeToChanges } from './client/realtime'
 import { AlertHost } from './components/AlertHost'
 import { Login } from './components/Login'
 import { SyncBanners } from './components/SyncBanners'
+import { UnsavedDialog } from './components/UnsavedDialog'
 import { queryKeysForTable } from './domains'
 import { useAccountId } from './domains/account/queries'
 import { usePreferencesWrite } from './domains/people/mutations'
@@ -70,6 +71,16 @@ function TabBar() {
   )
 }
 
+/** The screen everything is drawn in, signed in or not, and its opaque top edge. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.app}>
+      <div className={s.topEdge} aria-hidden />
+      {children}
+    </div>
+  )
+}
+
 /**
  * Auth gate. Decides what to mount: a spinner while the session resolves, the
  * login screen when signed out, and the router + data layer + app only once
@@ -98,25 +109,25 @@ export function Root() {
   // created (every query is keyed by it, so wait before mounting the app).
   if (loading || (user && account.isPending)) {
     return (
-      <div className={s.app}>
+      <Frame>
         <PageLoader />
-      </div>
+      </Frame>
     )
   }
 
   if (!user) {
     return (
-      <div className={s.app}>
+      <Frame>
         <Login />
-      </div>
+      </Frame>
     )
   }
 
   if (!account.data) {
     return (
-      <div className={s.app}>
+      <Frame>
         <AccountFailed onRetry={() => void account.refetch()} />
-      </div>
+      </Frame>
     )
   }
 
@@ -124,7 +135,11 @@ export function Root() {
     // basePath comes from Vite's `base` so the two cannot drift.
     <RouterProvider
       routes={routes}
-      config={{ basePath: import.meta.env.BASE_URL, defaultLoading: <PageLoader /> }}
+      config={{
+        basePath: import.meta.env.BASE_URL,
+        defaultLoading: <PageLoader />,
+        confirmLeave: UnsavedDialog,
+      }}
     >
       <AccountProvider accountId={account.data} userId={user.id} email={user.email}>
         <AppShell />
@@ -234,7 +249,7 @@ function AppShell() {
   }, [])
 
   return (
-    <div className={s.app}>
+    <Frame>
       <AlertHost />
 
       <main className={s.appMain}>
@@ -250,7 +265,7 @@ function AppShell() {
       />
 
       <TabBar />
-    </div>
+    </Frame>
   )
 }
 

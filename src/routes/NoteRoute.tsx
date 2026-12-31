@@ -1,5 +1,5 @@
 import { NoteProvider } from '@mikrostack/notes'
-import { notFound, useLocation, useNavigation, useParams } from '@mikrostack/router'
+import { notFound, useDirty, useLocation, useNavigation, useParams } from '@mikrostack/router'
 import { useMemo } from 'react'
 import { useAccount } from '../account'
 import { PageLoader } from '../assets/ui/Spinner'
@@ -74,8 +74,7 @@ function NoteSession({
     // A standalone note has no overrides, so a removed row is gone for good.
     deletes: 'drop',
   })
-  function submit() {
-    if (!changed) return
+  function save() {
     const { title, body } = draft()
     write.mutate({
       accountId,
@@ -94,6 +93,16 @@ function NoteSession({
         },
       },
     })
+    return true
+  }
+
+  // Leaving with changes asks first, and offers to save them.
+  const markSaved = useDirty(changed, { save })
+
+  function submit() {
+    if (!changed) return
+    save()
+    markSaved()
     onClose()
   }
 

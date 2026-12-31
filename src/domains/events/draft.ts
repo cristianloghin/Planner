@@ -177,6 +177,11 @@ export function eventFromDraft(d: EventDraft): Omit<CalendarEvent, 'id'> {
   }
 }
 
+/** Whether saving the draft would write anything different from `opened`. */
+export function eventDraftChanged(draft: EventDraft, opened: EventDraft): boolean {
+  return JSON.stringify(eventFromDraft(draft)) !== JSON.stringify(eventFromDraft(opened))
+}
+
 /**
  * The draft as the series that takes over from a cut (no id): the event it
  * describes, with reminders of its own. Fresh ids, so the two halves never

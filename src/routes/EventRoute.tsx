@@ -1,5 +1,12 @@
 import { NoteProvider } from '@mikrostack/notes'
-import { notFound, useLocation, useNavigation, useParams, useQueryState } from '@mikrostack/router'
+import {
+  notFound,
+  useDirty,
+  useLocation,
+  useNavigation,
+  useParams,
+  useQueryState,
+} from '@mikrostack/router'
 import { useMemo, useState } from 'react'
 import { useAccount } from '../account'
 import shared from '../assets/styles/shared.module.css'
@@ -14,6 +21,7 @@ import {
   draftForNew,
   draftValid,
   dtLocal,
+  eventDraftChanged,
   eventFromDraft,
   splitEventFromDraft,
   templateFromDraft,
@@ -124,6 +132,10 @@ export function EditEventRoute() {
     accountId,
     scope === 'occurrence' ? (date ?? null) : null,
   )
+  // The note seeds the form too. Loading only: offline it may never arrive,
+  // and the event can still be edited without it.
+  const noteSelect = useMemo(() => noteForSeries(id), [id])
+  const { isLoading: noteLoading } = useNotes(accountId, noteSelect)
   const close = useClose(date ?? (event ? eventDate(event) : toISODate(new Date())))
 
   if (!event) {
@@ -132,7 +144,9 @@ export function EditEventRoute() {
     if (isPending) return <PageLoader />
     notFound()
   }
-  if (peoplePending || (scope === 'occurrence' && occurrencesLoading)) return <PageLoader />
+  if (peoplePending || noteLoading || (scope === 'occurrence' && occurrencesLoading)) {
+    return <PageLoader />
+  }
 
   // The occurrence as it currently stands (override applied), re-anchored on
   // its own date so the form shows the right day and time even for a
@@ -195,7 +209,10 @@ function EditorSession({
   const events = useEventsWrite()
   const occurrences = useOccurrencesWrite()
   const notes = useNotesWrite()
-  const [draft, setDraft] = useState(initial)
+  // The draft as opened, held: `initial` follows the data, and a partner's
+  // change arriving mid-edit is not an edit made here.
+  const [opened] = useState(initial)
+  const [draft, setDraft] = useState(opened)
 
   const isEdit = !!base
   const isOccurrence = scope === 'occurrence' && !!base && !!occurrenceDate
@@ -225,20 +242,18 @@ function EditorSession({
 
   /**
    * The note as it stands in the form, written as `ownerSeriesId`'s: removed
-   * when the series had one (`existing`) and the form no longer does, updated
-   * when it had one and still does, inserted when it is new. Nothing is
-   * written when there is nothing to say — an untouched existing note, or a
-   * new one left blank.
+   * when the user took it away, updated when the series has one (`existing`),
+   * inserted when it is new. Nothing is written when there is nothing to say
+   * — an untouched existing note, or a new one left blank.
    */
   function saveNoteFor(ownerSeriesId: string, existing: Note | undefined, id = uid()) {
-    if (!note.present) {
-      if (existing) {
-        notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existing.id } })
-      }
+    const write = note.writeFor(!!existing)
+    if (!write) return
+    if (write === 'remove') {
+      notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existing!.id } })
       return
     }
     const { body } = note.draft()
-    if (existing ? !note.changed : isBlankBody(body)) return
     notes.mutate({
       accountId,
       userId,
@@ -270,14 +285,23 @@ function EditorSession({
     saveNoteFor(id, seriesNote)
   }
 
-  function submit() {
-    if (!draftValid(draft)) return
+  function save() {
     if (isOccurrence) saveThisOccurrence()
     else if (isFollowing) saveFollowing()
-    else {
-      saveSeries(eventFromDraft(draft), !isEdit)
-      onClose()
-    }
+    else saveSeries(eventFromDraft(draft), !isEdit)
+    return true
+  }
+
+  // Leaving with changes asks first, and offers to save what can be saved.
+  const valid = draftValid(draft)
+  const changed = eventDraftChanged(draft, opened) || note.writeFor(!!seriesNote) !== null
+  const markSaved = useDirty(changed, valid ? { save } : {})
+
+  function submit() {
+    if (!valid) return
+    save()
+    markSaved()
+    onClose()
   }
 
   /**
@@ -305,7 +329,6 @@ function EditorSession({
       },
     })
     saveNoteFor(event.id, seriesNote && { ...seriesNote, id: noteId }, noteId)
-    onClose()
   }
 
   /** One occurrence: its day, times and people, as a one-off override of that slot. */
@@ -324,7 +347,6 @@ function EditorSession({
       accountId,
       change: { ...rosterChange(draft.attendees, base!.attendees), series, date },
     })
-    onClose()
   }
 
   /**
