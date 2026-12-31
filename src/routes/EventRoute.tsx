@@ -124,6 +124,10 @@ export function EditEventRoute() {
     accountId,
     scope === 'occurrence' ? (date ?? null) : null,
   )
+  // The note seeds the form too. Loading only: offline it may never arrive,
+  // and the event can still be edited without it.
+  const noteSelect = useMemo(() => noteForSeries(id), [id])
+  const { isLoading: noteLoading } = useNotes(accountId, noteSelect)
   const close = useClose(date ?? (event ? eventDate(event) : toISODate(new Date())))
 
   if (!event) {
@@ -132,7 +136,9 @@ export function EditEventRoute() {
     if (isPending) return <PageLoader />
     notFound()
   }
-  if (peoplePending || (scope === 'occurrence' && occurrencesLoading)) return <PageLoader />
+  if (peoplePending || noteLoading || (scope === 'occurrence' && occurrencesLoading)) {
+    return <PageLoader />
+  }
 
   // The occurrence as it currently stands (override applied), re-anchored on
   // its own date so the form shows the right day and time even for a
@@ -225,20 +231,18 @@ function EditorSession({
 
   /**
    * The note as it stands in the form, written as `ownerSeriesId`'s: removed
-   * when the series had one (`existing`) and the form no longer does, updated
-   * when it had one and still does, inserted when it is new. Nothing is
-   * written when there is nothing to say — an untouched existing note, or a
-   * new one left blank.
+   * when the user took it away, updated when the series has one (`existing`),
+   * inserted when it is new. Nothing is written when there is nothing to say
+   * — an untouched existing note, or a new one left blank.
    */
   function saveNoteFor(ownerSeriesId: string, existing: Note | undefined, id = uid()) {
-    if (!note.present) {
-      if (existing) {
-        notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existing.id } })
-      }
+    const write = note.writeFor(!!existing)
+    if (!write) return
+    if (write === 'remove') {
+      notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existing!.id } })
       return
     }
     const { body } = note.draft()
-    if (existing ? !note.changed : isBlankBody(body)) return
     notes.mutate({
       accountId,
       userId,

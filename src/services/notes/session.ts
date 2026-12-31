@@ -67,6 +67,35 @@ export function recordTitle(unsaved: Unsaved, title: string): Unsaved {
 }
 
 /**
+ * What saving a series does to its note: remove it, write it, or nothing.
+ *
+ * "Remove" takes an act of the user's: the form opened with a note and no
+ * longer has one. A note the form never showed — it was still loading, or a
+ * partner added it since — is not one the user took away.
+ */
+export function optionalNoteWrite({
+  openedWithNote,
+  present,
+  exists,
+  changed,
+  body,
+}: {
+  /** Whether the form was opened on a note. */
+  openedWithNote: boolean
+  /** Whether the form has a note now. */
+  present: boolean
+  /** Whether the series has a stored note. */
+  exists: boolean
+  /** Whether the note was edited since it was opened. */
+  changed: boolean
+  body: NoteBody
+}): 'remove' | 'save' | null {
+  if (!present) return openedWithNote && exists ? 'remove' : null
+  // A new note left blank is not worth a row.
+  return (exists ? changed : !isBlankBody(body)) ? 'save' : null
+}
+
+/**
  * Whether a document says nothing: no rows, or only rows with no text. A
  * note on an event is optional, so an editor left blank creates no note.
  * Read through the library's rows, never the document's keys.

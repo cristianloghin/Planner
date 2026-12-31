@@ -21,7 +21,6 @@ import { NoteToolbar } from '../domains/notes/components/NoteToolbar'
 import { useNotesWrite } from '../domains/notes/mutations'
 import { useNotes } from '../domains/notes/queries'
 import { noteForSeries } from '../domains/notes/selectors'
-import { isBlankBody } from '../services/notes/session'
 import { useOptionalNote } from '../services/notes/useOptionalNote'
 import { EditorPageView } from '../views/EditorPage'
 
@@ -50,12 +49,17 @@ export function EditTemplateRoute() {
   const { id } = useParams('/library/templates/:id')
   const { accountId } = useAccount()
   const { data: templates, isPending } = useTemplates(accountId)
+  // The note seeds the form too. Loading only: offline it may never arrive,
+  // and the template can still be edited without it.
+  const noteSelect = useMemo(() => noteForSeries(id), [id])
+  const { isLoading: noteLoading } = useNotes(accountId, noteSelect)
   const close = useClose()
   const template = templates?.find((t) => t.id === id)
   if (!template) {
     if (isPending) return <PageLoader />
     notFound()
   }
+  if (noteLoading) return <PageLoader />
   return (
     <TemplateSession
       key={template.id}
@@ -109,14 +113,9 @@ function TemplateSession({
       })
     }
     // Second in the app's ordered write queue, so the template exists first.
-    // A note the form no longer has is removed; a new one left blank is not
-    // written at all.
-    const { body } = note.draft()
-    if (!note.present) {
-      if (existingNote) {
-        notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existingNote.id } })
-      }
-    } else if (existingNote ? note.changed : !isBlankBody(body)) {
+    if (noteWrite === 'remove') {
+      notes.mutate({ accountId, userId, change: { kind: 'removeNote', id: existingNote!.id } })
+    } else if (noteWrite === 'save') {
       notes.mutate({
         accountId,
         userId,
@@ -126,7 +125,7 @@ function TemplateSession({
           note: {
             id: existingNote?.id ?? uid(),
             title: '',
-            body,
+            body: note.draft().body,
             ownerSeriesId: templateId,
             authorId: existingNote?.authorId ?? userId,
             updatedAt: new Date().toISOString(),
@@ -139,9 +138,8 @@ function TemplateSession({
 
   // Something to save: the template differs from what was opened, or its
   // note does — added, removed, or edited.
-  const noteChanged =
-    note.present !== (existingNote !== undefined) || (note.present && note.changed)
-  const changed = templateDraftChanged(draft, initial) || noteChanged
+  const noteWrite = note.writeFor(!!existingNote)
+  const changed = templateDraftChanged(draft, initial) || noteWrite !== null
 
   return (
     <NoteProvider store={note.store}>

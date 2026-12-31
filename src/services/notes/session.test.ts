@@ -6,6 +6,7 @@ import {
   type Unsaved,
   hasChanges,
   isBlankBody,
+  optionalNoteWrite,
   pendingBody,
   recordEdit,
   recordTitle,
@@ -106,6 +107,34 @@ describe('the title and hasChanges', () => {
     const next = recordTitle(e.unsaved, 'Shopping')
     expect(next.title).toBe('Shopping')
     expect(next.patches).toHaveLength(1)
+  })
+})
+
+describe('optionalNoteWrite', () => {
+  const opened = { openedWithNote: true, present: true, exists: true, changed: false, body: saved }
+  const none = {
+    openedWithNote: false,
+    present: false,
+    exists: false,
+    changed: false,
+    body: serializeDoc([]),
+  }
+
+  it('leaves an untouched note alone, and writes an edited one', () => {
+    expect(optionalNoteWrite(opened)).toBeNull()
+    expect(optionalNoteWrite({ ...opened, changed: true })).toBe('save')
+  })
+
+  it('removes a note only when the user took it away', () => {
+    expect(optionalNoteWrite({ ...opened, present: false })).toBe('remove')
+    // The form opened before the note had loaded, or a partner added it since.
+    expect(optionalNoteWrite({ ...none, exists: true })).toBeNull()
+  })
+
+  it('writes a new note once it says something', () => {
+    expect(optionalNoteWrite(none)).toBeNull()
+    expect(optionalNoteWrite({ ...none, present: true, changed: true })).toBeNull()
+    expect(optionalNoteWrite({ ...none, present: true, changed: true, body: saved })).toBe('save')
   })
 })
 
